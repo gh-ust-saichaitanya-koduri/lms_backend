@@ -2,23 +2,25 @@ from beanie import Document, Indexed
 from datetime import datetime
 from typing import Optional
 from .enums import UserRole, RegistrationStatus
+from app.models.enums import KYCStatus
 
 class User(Document):
     full_name: str
-    
-    # Unique Email
+
     email: Indexed(str, unique=True)
-    
-    # Unique Phone
+
     phone_number: Indexed(str, unique=True)
     
     password_hash: str
-    
-    # Unique PAN & Aadhar
+
     pan_number: Indexed(str, unique=True)
     aadhar_number: Indexed(str, unique=True)
     
-    cibil_score: int = 0
+    monthly_income: float
+    employment_type: str 
+    employment_years: int
+    
+    kyc_status: KYCStatus = KYCStatus.PENDING
     created_at: datetime = datetime.utcnow()
 
     class Settings:

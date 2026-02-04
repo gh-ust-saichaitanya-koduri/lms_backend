@@ -1,89 +1,96 @@
-from fastapi import APIRouter, HTTPException, Header, Depends
-from bson import ObjectId
+from fastapi import APIRouter, Depends, HTTPException
 from app.schemas.loan_schema import LoanApplyRequest
-from app.services.loan_service import LoanService
+from app.services.credit_engine import evaluate_credit
 from app.models.users import User
+from app.models.loan_applications import LoanApplication
+from app.models.enums import KYCStatus
+from app.services.repayment_service import create_repayment_schedule
+from app.services.emi_calculator import calculate_emi
+from app.models.enums import LoanStatus
+
 
 router = APIRouter()
 
-# ---------------------------------------------------------
-# DEPENDENCY: Verify User is a Valid Customer
-# ---------------------------------------------------------
-async def verify_customer(
-    x_user_id: str = Header(..., description="The User ID of the logged-in Customer")
-):
-    """
-    Validates that the request comes from a valid Customer.
-    checks 'User' collection (Customers) only.
-    """
-    # 1. Validate ObjectId Format to prevent crashes
-    if not ObjectId.is_valid(x_user_id):
-        raise HTTPException(status_code=400, detail="Invalid User ID format provided.")
+def get_current_user():
+   
+    return User(
+        full_name="Test User",
+        email="test@test.com",
+        phone_number="9999999999",
+        password_hash="x",
+        pan_number="ABCDE1234F",
+        aadhar_number="123412341234",
+        monthly_income=50000,
+        employment_type="SALARIED",
+        employment_years=3,
+        kyc_status=KYCStatus.VERIFIED
+    )
 
-    # 2. Fetch User from 'users' collection
-    # Note: Officers are in 'internal_users', so they will NOT be found here.
-    try:
-        user = await User.get(x_user_id)
-    except Exception as e:
-        print(f"DB Error: {e}")
-        raise HTTPException(status_code=500, detail="Database fetch failed")
+ANNUAL_INTEREST_RATE = 12.0
+@router.post("/loans/apply-loan")
+async def apply_loan(payload: LoanApplyRequest, user: User = Depends(get_current_user)):
 
-    if not user:
-        raise HTTPException(
-            status_code=401, 
-            detail="Access Denied: Customer account not found. Officers cannot apply for loans."
-        )
+    if user.kyc_status != KYCStatus.VERIFIED:
+        raise HTTPException(status_code=403, detail="KYC not verified")
+
     
-    return user
+    emi_amount = calculate_emi(
+        principal=payload.loan_amount,
+        annual_rate=ANNUAL_INTEREST_RATE,
+        tenure_months=payload.tenure_months
+    )
 
-# ---------------------------------------------------------
-# ENDPOINTS
-# ---------------------------------------------------------
+   
+    credit_score, foir, decision, risk = evaluate_credit(user, payload)
 
-@router.post("/apply", status_code=201)
-async def apply_for_loan(
-    request: LoanApplyRequest,
-    current_customer: User = Depends(verify_customer)
-):
-    """
-    Apply for a loan.
-    Only accessible by users found in the 'User' collection.
-    """
-    try:
-        # Pass the verified customer object to the service
-        application = await LoanService.apply_for_loan(current_customer, request)
-        
-        return {
-            "message": "Loan application submitted successfully",
-            "application_id": str(application.id),
-            "status": application.status
-        }
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
-    except Exception as e:
-        print(f"Server Error: {e}") 
-        raise HTTPException(status_code=500, detail="Internal Server Error")
+    status = LoanStatus.SUBMITTED
+    if payload.loan_amount > 50_00_000:
+        status = LoanStatus.ADMIN_REVIEW
+    elif decision == "MANUAL_REVIEW":
+        status = LoanStatus.MANUAL_REVIEW
 
+   
+    application = LoanApplication(
+        user_id=str(user.id),
+        loan_type=payload.loan_type,
+        loan_amount=payload.loan_amount,
+        tenure_months=payload.tenure_months,
+        emi_amount=emi_amount,
+        credit_score=credit_score,
+        risk_level=risk,
+        foir=foir,
+        status=status
+    )
 
-@router.get("/my-loans")
-async def get_my_loans(
-    current_customer: User = Depends(verify_customer)
-):
-    """
-    Get all loans for the logged-in customer.
-    """
-    from app.repositories.loan_repo import LoanRepository
-    loans = await LoanRepository.get_by_customer_id(str(current_customer.id))
-    return loans
+    await application.insert()
 
+    return {
+        "loan_id": str(application.id),
+        "emi_amount": emi_amount,
+        "credit_score": credit_score,
+        "risk_level": risk,
+        "status": status
+    }
 
-@router.get("/{loan_id}")
-async def get_loan_details(loan_id: str):
-    """
-    Get details of a specific loan by ID.
-    """
-    if not ObjectId.is_valid(loan_id):
-        raise HTTPException(status_code=400, detail="Invalid Loan ID")
-        
-    loan = await LoanService.get_loan_details(loan_id)
-    return loan
+@router.post("/ops/loan/{loan_id}/decision")
+async def ops_decision(loan_id: str, decision: str):
+    loan = await LoanApplication.get(loan_id)
+
+    if not loan:
+        raise HTTPException(status_code=404, detail="Loan not found")
+
+    if decision == "APPROVED":
+        loan.status = "OPS_APPROVED"
+        await loan.save()
+
+        await create_repayment_schedule(
+            loan_application_id=str(loan.id),
+            emi_amount=loan.emi_amount,
+            tenure_months=loan.tenure_months
+        )
+
+    else:
+        loan.status = "OPS_REJECTED"
+        await loan.save()
+
+    return {"status": loan.status}

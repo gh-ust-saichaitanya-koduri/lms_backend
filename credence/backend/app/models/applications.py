@@ -3,7 +3,7 @@ from decimal import Decimal
 from datetime import datetime, timezone
 from typing import Optional
 from .users import User, InternalUser
-from .enums import LoanStatus
+from .enums import LoanStatus, LoanType
 
 class Application(Document):
     customer: Link[User]

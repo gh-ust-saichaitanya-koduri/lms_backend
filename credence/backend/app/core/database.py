@@ -2,6 +2,7 @@ from motor.motor_asyncio import AsyncIOMotorClient
 from beanie import init_beanie
 from app.models.users import User, InternalUser
 from app.models.applications import Application, KYCDocument, BankAccount
+from app.models.loan_applications import LoanApplication
 from app.models.finance import Repayment, CollectionException, CreditDecisionLog
 from app.models.audit import AuditLog
 
@@ -13,7 +14,7 @@ async def init_db():
             User, InternalUser,
             Application, KYCDocument, BankAccount,
             Repayment, CollectionException, CreditDecisionLog,
-            AuditLog
+            AuditLog, LoanApplication
         ]
     )
 
