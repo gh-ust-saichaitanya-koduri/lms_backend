@@ -26,3 +26,11 @@ server-logger/
 # --- OS Generated Files ---
 .DS_Store
 Thumbs.db
+
+
+# Ignore local projects
+Cloud_Deployment_Tracker/
+Feedback_Review_System/
+
+# Ignore node modules everywhere
+node_modules/
