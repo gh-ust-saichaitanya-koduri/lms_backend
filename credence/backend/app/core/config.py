@@ -1,19 +1,86 @@
-import os
 from pydantic_settings import BaseSettings
+from pydantic import Field
+from app.models.enums import LoanType
+
 
 class Settings(BaseSettings):
-    APP_NAME: str = "Loan Management System"
-    # API_PREFIX: str = "/api/v1"
+    # =========================
+    # APP
+    # =========================
+    app_name: str = "Loan Management System"
+    api_prefix: str = "/api/v1"
 
-    MONGODB_URL: str = os.getenv("MONGODB_URL", "mongodb://localhost:27017")
-    DATABASE_NAME: str = os.getenv("DATABASE_NAME", "loan_system_db")
-    
-    SECRET_KEY: str = os.getenv("SECRET_KEY", "super_secret_key_123")
-    ALGORITHM: str = "HS256"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
+    # =========================
+    # DATABASE
+    # =========================
+    mongodb_url: str = Field(..., alias="MONGODB_URL")
+    db_name: str = Field(..., alias="DB_NAME")
+
+    # =========================
+    # SECURITY
+    # =========================
+    secret_key: str = Field(..., alias="SECRET_KEY")
+    algorithm: str = Field(default="HS256", alias="ALGORITHM")
+    access_token_expire_minutes: int = Field(
+        default=30, alias="ACCESS_TOKEN_EXPIRE_MINUTES"
+    )
+
+    # =========================
+    # EMAIL (SendGrid)
+    # =========================
+    sendgrid_api_key: str = Field(..., alias="SENDGRID_API_KEY")
+    mail_from: str = Field(..., alias="MAIL_FROM")
 
     class Config:
         env_file = ".env"
+        extra = "forbid"   # 🚨 prevents unknown env vars
+
 
 settings = Settings()
 
+
+# =========================
+# LOAN PRODUCTS CONFIG
+# =========================
+LOAN_PRODUCTS = {
+    LoanType.PERSONAL: {
+        "interest_rate": 14.0,
+        "min_amount": 50_000,
+        "max_amount": 25_00_000,
+        "required_documents": [
+            "BANK_STATEMENT_3_MONTHS",
+            "PAN_CARD",
+            "AADHAR_CARD",
+        ],
+    },
+    LoanType.HOME: {
+        "interest_rate": 8.5,
+        "min_amount": 5_00_000,
+        "max_amount": 2_00_00_000,
+        "required_documents": [
+            "BANK_STATEMENT_6_MONTHS",
+            "PAN_CARD",
+            "AADHAR_CARD",
+            "PROPERTY_DOCUMENTS",
+        ],
+    },
+    LoanType.CONSUMER_DURABLE: {
+        "interest_rate": 16.0,
+        "min_amount": 10_000,
+        "max_amount": 5_00_000,
+        "required_documents": [
+            "BANK_STATEMENT_3_MONTHS",
+            "PAN_CARD",
+        ],
+    },
+    LoanType.EDUCATION: {
+        "interest_rate": 9.5,
+        "min_amount": 1_00_000,
+        "max_amount": 50_00_000,
+        "required_documents": [
+            "COLLEGE_ID",
+            "BONAFIDE_CERTIFICATE",
+            "ADMISSION_LETTER",
+        ],
+    },
+}

@@ -1,33 +1,47 @@
 from dotenv import load_dotenv
-import os
-
 load_dotenv()
-
-print(f"DEBUG: Loaded MAIL_USERNAME = {os.getenv('MAIL_USERNAME')}")
 
 from fastapi import FastAPI
 from contextlib import asynccontextmanager
-from app.core.database import init_db
-from scripts.seed_admin import create_initial_admin 
-from app.routes import auth_controller, admin_controller, loan_controller, operations_controller
+from motor.motor_asyncio import AsyncIOMotorClient
+from beanie import init_beanie
+
+from app.core.config import settings
+from app.models.users import User, InternalUser
+from app.models.loan_applications import LoanApplication
+from app.models.repayments import Repayment
+from app.models.applications import BankAccount
+
+from app.routes.auth_controller import router as auth_router
+from app.routes.loan_controller import router as loan_router
+from app.routes.ops_controller import router as ops_router
+from app.routes.admin_controller import router as admin_router
+from scripts.seed_admin import create_initial_admin
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    await init_db()
+    client = AsyncIOMotorClient(settings.mongodb_url)
+    db = client[settings.db_name]
+
+    await init_beanie(
+        database=db,
+        document_models=[
+            User,
+            InternalUser,
+            LoanApplication,
+            Repayment,
+            BankAccount,
+        ],
+    )
+
     await create_initial_admin()
     yield
 
-app = FastAPI(
-    title="Loan Management System",
-    lifespan=lifespan
-)
 
+app = FastAPI(title=settings.app_name, lifespan=lifespan)
 
-app.include_router(auth_controller.router, prefix="/auth", tags=["Auth"])
-app.include_router(admin_controller.router, prefix="/admin", tags=["Admin"])
-app.include_router(operations_controller.router, prefix="/operations", tags=["Operations"])
-app.include_router(loan_controller.router, prefix="/loans", tags=["Loans"])
-
-@app.get("/")
-async def root():
-    return {"message": "Loan Management System API is running"}
+app.include_router(auth_router, prefix="/auth")
+app.include_router(loan_router, prefix="/loans")
+app.include_router(ops_router, prefix="/ops")
+app.include_router(admin_router, prefix="/admin")

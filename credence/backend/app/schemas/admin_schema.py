@@ -2,6 +2,8 @@ from pydantic import BaseModel, EmailStr
 from datetime import datetime
 from typing import Optional, List
 from app.models.loans import LoanStatus
+from app.models.enums import RegistrationStatus
+
 
 class CustomerListResponse(BaseModel):
     id: str
@@ -34,3 +36,8 @@ class LoanApplicationResponse(BaseModel):
 class LoanActionRequest(BaseModel):
     status: LoanStatus
     admin_comment: str
+
+
+class AdminDecisionRequest(BaseModel):
+    approved: bool
+    remarks: Optional[str] = None

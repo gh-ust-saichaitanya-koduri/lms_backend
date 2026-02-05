@@ -5,4 +5,7 @@ motor
 pydantic[email]
 python-dotenv
 passlib[bcrypt]
-
+python-dateutil
+pydantic
+pydantic-settings
+sendgrid

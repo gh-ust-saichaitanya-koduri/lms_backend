@@ -1,10 +1,73 @@
-# Node
+# =========================
+# Python bytecode
+# =========================
+__pycache__/
+*.py[cod]
+*$py.class
+
+# =========================
+# Virtual Environments
+# =========================
+env/
+venv/
+.venv/
+ENV/
+env.bak/
+venv.bak/
+
+# =========================
+# Environment variables
+# =========================
+.env
+.env.*
+!.env.example
+
+# =========================
+# IDE / Editor files
+# =========================
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# =========================
+# OS files
+# =========================
+.DS_Store
+Thumbs.db
+
+# =========================
+# Logs
+# =========================
+*.log
+
+# =========================
+# Test / coverage
+# =========================
+.coverage
+htmlcov/
+.pytest_cache/
+
+# =========================
+# Build / distribution
+# =========================
+build/
+dist/
+*.egg-info/
+
+# =========================
+# Node (if ever used)
+# =========================
 node_modules/
 
-# Local training folders
-Cloud_Deployment_Tracker/
-Feedback_Review_System/
+# =========================
+# Ignore site-packages explicitly
+# =========================
+**/site-packages/
 
-# OS / editor
-.vscode/
-.DS_Store
+# =========================
+# Ignore Python compiled extensions
+# =========================
+*.pyd
+*.so
+*.dll

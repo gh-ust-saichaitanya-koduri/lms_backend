@@ -1,10 +1,10 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional, List
 from beanie import Document, Link, Indexed
 from pydantic import Field
 from app.models.users import User, InternalUser
-from app.models.enums import BankAccountStatus, LoanStatus, KYCStatus
-
+from app.models.enums import BankAccountStatus, LoanStatus, KYCStatus, LoanType
+from decimal import Decimal
 
 class BankAccount(Document):
     user: Link[User]

@@ -1,6 +1,7 @@
 from enum import StrEnum
 
 class UserRole(StrEnum):
+
     ADMIN = "ADMIN"   
     CUSTOMER="CUSTOMER"
   
@@ -8,6 +9,7 @@ class UserRole(StrEnum):
     DOCUMENT_VERIFICATION_OFFICER = "DOCUMENT_VERIFICATION_OFFICER"
     LOAN_APPROVAL_OFFICER = "LOAN_APPROVAL_OFFICER"
     REPAYMENT_TRACKING_OFFICER = "REPAYMENT_TRACKING_OFFICER"           
+
 
 
 class RegistrationStatus(StrEnum):
@@ -21,16 +23,30 @@ class BankAccountStatus(StrEnum):
     FROZEN = "FROZEN"
     CLOSED = "CLOSED"
 
-class LoanStatus(StrEnum):
-    SUBMITTED = "SUBMITTED"
-    VERIFIED = "VERIFIED" 
-    APPROVED = "APPROVED" 
-    REJECTED = "REJECTED"
-    DISBURSED = "DISBURSED"
-    CLOSED = "CLOSED"
 
 
 class KYCStatus(StrEnum):
     PENDING = "PENDING"
     VERIFIED = "VERIFIED"
     REJECTED = "REJECTED"
+
+class LoanStatus(StrEnum):
+    SUBMITTED = "SUBMITTED"
+    OPS_APPROVED = "OPS_APPROVED"
+    OPS_REJECTED = "OPS_REJECTED"
+    MANUAL_REVIEW = "MANUAL_REVIEW"
+    ADMIN_REVIEW = "ADMIN_REVIEW"
+
+    DISBURSED = "DISBURSED"
+    CLOSED = "CLOSED"
+
+
+
+
+
+class LoanType(StrEnum):
+    PERSONAL = "PERSONAL"
+    HOME = "HOME"
+    EDUCATION = "EDUCATION"
+    CONSUMER_DURABLE = "CONSUMER_DURABLE"
+
