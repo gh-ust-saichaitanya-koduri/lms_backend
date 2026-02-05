@@ -1,116 +1,82 @@
-from fastapi import APIRouter, Depends, HTTPException
+import datetime
+from fastapi import APIRouter, HTTPException, Depends
 from typing import List
-from app.models.users import User, InternalUser
-from app.models.enums import UserRole, RegistrationStatus
-from app.schemas.auth_schema import UserResponse 
+from app.models.users import User
+from app.models.loans import Loan, LoanStatus
+from app.schemas.admin_schema import CustomerListResponse, LoanApplicationResponse, LoanActionRequest
+from app.services.auth_service import get_current_admin # Assuming you have this protection
 
 router = APIRouter()
 
-
-async def get_default_admin():
-    admin_user = await InternalUser.find_one(InternalUser.email == "admin@bank.com")
-    
-    if not admin_user:
-        raise HTTPException(status_code=500, detail="System Error: Default Admin (admin@bank.com) not found. Restart the server.")
-        
-    return admin_user
-
-
-
-@router.get("/officers/pending")
-async def get_pending_officers(current_admin: InternalUser = Depends(get_default_admin)):
+# ==========================================
+# 1. VIEW ALL CUSTOMERS (History & Data)
+# ==========================================
+@router.get("/customers", response_model=List[CustomerListResponse])
+async def get_all_customers(admin: dict = Depends(get_current_admin)):
     """
-    Get a list of all officers (Loan/Account) waiting for approval.
+    Fetch all registered customers with their join date (History).
     """
-    pending_officers = await InternalUser.find(
-        InternalUser.status == RegistrationStatus.PENDING
-    ).to_list()
+    customers = await User.find(User.role == "CUSTOMER").to_list()
     
-    return [
-        {
-            "id": str(off.id),
-            "name": off.full_name,
-            "email": off.email,
-            "role": off.role,
-            "applied_at": off.id.generation_time
-        }
-        for off in pending_officers
-    ]
+    response = []
+    for user in customers:
+        response.append(CustomerListResponse(
+            id=str(user.id),
+            full_name=user.full_name,
+            email=user.email,
+            pan_number=user.pan_number,
+            phone_number=user.phone_number,
+            joined_at=user.id.generation_time, # MongoDB ObjectId contains the creation time automatically!
+            is_active=user.is_active
+        ))
+    return response
 
-@router.put("/officers/approve/{officer_id}")
-async def approve_officer(
-    officer_id: str, 
-    current_admin: InternalUser = Depends(get_default_admin)
+# ==========================================
+# 2. VIEW ALL LOAN APPLICATIONS
+# ==========================================
+@router.get("/loans", response_model=List[LoanApplicationResponse])
+async def get_all_loans(admin: dict = Depends(get_current_admin)):
+    """
+    Fetch all loans (Pending, Approved, Rejected) with Customer Details.
+    """
+    # Fetch all loans and automatically fetch the linked Customer data
+    loans = await Loan.find_all(fetch_links=True).to_list()
+    
+    response = []
+    for loan in loans:
+        if loan.customer: # Ensure customer exists
+            response.append(LoanApplicationResponse(
+                loan_id=str(loan.id),
+                customer_name=loan.customer.full_name,
+                customer_email=loan.customer.email,
+                loan_type=loan.loan_type,
+                amount=loan.amount,
+                status=loan.status,
+                applied_at=loan.applied_at
+            ))
+    return response
+
+# ==========================================
+# 3. APPROVE OR REJECT LOAN
+# ==========================================
+@router.put("/loans/{loan_id}/status")
+async def update_loan_status(
+    loan_id: str, 
+    action: LoanActionRequest,
+    admin: dict = Depends(get_current_admin)
 ):
-   
+    """
+    Approve or Reject a loan and save the history.
+    """
+    loan = await Loan.get(loan_id)
+    if not loan:
+        raise HTTPException(status_code=404, detail="Loan application not found")
 
-    officer = await InternalUser.get(officer_id)
+    # Update Status
+    loan.status = action.status
+    loan.admin_comment = action.admin_comment
+    loan.updated_at = datetime.utcnow() # Update timestamp for history
     
-    if not officer:
-        raise HTTPException(status_code=404, detail="Officer not found")
-        
-    if officer.status == RegistrationStatus.APPROVED:
-        return {"message": "Officer is already approved."}
-
-
-    officer.status = RegistrationStatus.APPROVED
-    await officer.save()
-
-    return {
-        "message": f"Officer {officer.full_name} approved successfully.",
-        "status": "APPROVED"
-    }
-
-@router.get("/officers/all")
-async def get_all_officers(current_admin: InternalUser = Depends(get_default_admin)):
-    """
-    View all internal staff.
-    """
-    officers = await InternalUser.find_all().to_list()
-    return [
-        {
-            "id": str(o.id),
-            "name": o.full_name,
-            "role": o.role,
-            "status": o.status,
-            "email": o.email
-        } 
-        for o in officers
-    ]
-
-@router.get("/customers/all")
-async def get_all_customers(current_admin: InternalUser = Depends(get_default_admin)):
-    """
-    View all registered customers.
-    """
-    customers = await User.find_all().to_list()
-    return [
-        {
-            "id": str(c.id),
-            "name": c.full_name,
-            "email": c.email,
-            "phone": c.phone_number,
-            "cibil": c.cibil_score
-        }
-        for c in customers
-    ]
-
-@router.delete("/users/{user_id}")
-async def delete_user(
-    user_id: str, 
-    current_admin: InternalUser = Depends(get_default_admin)
-):
-    officer = await InternalUser.get(user_id)
-    if officer:
-        if officer.email == "admin@bank.com":
-            raise HTTPException(status_code=400, detail="Cannot delete the Super Admin.")
-        await officer.delete()
-        return {"message": "Officer deleted successfully"}
-
-
-    customer = await User.get(user_id)
-    if customer:
-        await customer.delete()
-        return {"message": "Customer deleted successfully"}
-
-    raise HTTPException(status_code=404, detail="User not found")
+    await loan.save()
+    
+    return {"message": f"Loan {action.status.value} successfully", "loan_id": str(loan.id)}
