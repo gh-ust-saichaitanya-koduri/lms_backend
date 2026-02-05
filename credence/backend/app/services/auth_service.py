@@ -5,8 +5,8 @@ from app.repositories.user_repo import UserRepository
 from app.schemas.auth_schema import OfficerRegisterRequest, CustomerRegisterRequest, LoginRequest
 from passlib.hash import bcrypt
 
+
 class AuthService:
-    
     @staticmethod
     async def register_officer(data: OfficerRegisterRequest) -> InternalUser:
         if await UserRepository.get_by_email(data.email):
@@ -38,11 +38,14 @@ class AuthService:
         )
         
         try:
-            return await new_customer.insert()
-        except DuplicateKeyError as e:
-            # Parse error to tell user WHICH field is duplicate
-            error_msg = str(e.details) if e.details else str(e)
+            saved_user = await new_customer.insert()
+            from app.services.banking_service import BankingService
+            await BankingService.create_pending_account(saved_user)
             
+            return saved_user
+            
+        except DuplicateKeyError as e:
+            error_msg = str(e.details) if e.details else str(e)
             if "email" in error_msg:
                 raise ValueError("Email already registered.")
             elif "phone_number" in error_msg:
@@ -54,9 +57,9 @@ class AuthService:
             else:
                 raise ValueError("Duplicate entry detected.")
 
+
     @staticmethod
     async def login(data: LoginRequest):
-        # 1. Try Internal User
         officer = await InternalUser.find_one(InternalUser.email == data.email)
         if officer:
             if not bcrypt.verify(data.password, officer.password_hash):
@@ -70,7 +73,6 @@ class AuthService:
                 "type": "INTERNAL"
             }
 
-        # 2. Try Customer
         customer = await User.find_one(User.email == data.email)
         if customer:
             if not bcrypt.verify(data.password, customer.password_hash):

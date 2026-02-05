@@ -1,8 +1,9 @@
 import re
+from typing import Optional
 from pydantic import BaseModel, EmailStr, Field, field_validator
 from app.models.enums import UserRole
 
-# REGEX PATTERNS
+
 PASSWORD_REGEX = r"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$"
 PAN_REGEX = r"^[A-Z]{5}[0-9]{4}[A-Z]{1}$"
 
@@ -10,10 +11,7 @@ class CustomerRegisterRequest(BaseModel):
     full_name: str = Field(..., min_length=3)
     email: EmailStr
     password: str = Field(..., description="Min 8 chars, 1 Upper, 1 Lower, 1 Digit, 1 Special")
-    
-    # Updated Phone Regex: Starts with 6-9, followed by 9 digits
     phone_number: str = Field(..., pattern=r"^[6-9]\d{9}$", description="Indian mobile number")
-    
     pan_number: str = Field(..., min_length=10, max_length=10)
     aadhar_number: str = Field(..., description="12 digits")
 
@@ -61,3 +59,14 @@ class OfficerRegisterRequest(BaseModel):
 class LoginRequest(BaseModel):
     email: EmailStr
     password: str
+
+
+class UserResponse(BaseModel):
+    id: str
+    full_name: str
+    email: str
+    role: Optional[UserRole] = None
+    status: Optional[str] = None
+    
+    class Config:
+        from_attributes = True

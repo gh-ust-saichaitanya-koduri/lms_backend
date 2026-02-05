@@ -1,0 +1,28 @@
+# --- Virtual Environments ---
+mevenv/
+env/
+venv/
+.venv/
+
+# --- Environment Variables (Secrets) ---
+.env
+**/.env
+
+# --- Python ---
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# --- Specific Folders to Ignore ---
+server-logger/
+# Ignore scripts folder inside credence backend if you don't want to push it
+
+
+# --- IDE Settings ---
+.vscode/
+.idea/
+
+# --- OS Generated Files ---
+.DS_Store
+Thumbs.db

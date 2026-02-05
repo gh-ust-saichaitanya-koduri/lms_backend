@@ -1,32 +1,53 @@
-from beanie import Document, Link
-from decimal import Decimal
-from datetime import datetime, timezone
-from typing import Optional
-from .users import User, InternalUser
-from .enums import LoanStatus
+from datetime import datetime
+from typing import Optional, List
+from beanie import Document, Link, Indexed
+from pydantic import Field
+from app.models.users import User, InternalUser
+from app.models.enums import BankAccountStatus, LoanStatus, KYCStatus
 
-class Application(Document):
-    customer: Link[User]
-    loan_type: str
-    amount: Decimal
-    status: LoanStatus = LoanStatus.SUBMITTED
-    reviewed_by: Optional[Link[InternalUser]] = None
-    created_at: datetime = datetime.now(timezone.utc) 
-    class Settings:
-        name = "applications"
-
-class KYCDocument(Document):
-    application: Link[Application]
-    doc_type: str
-    file_url: str
-    verification_status: str = "PENDING"
-    class Settings:
-        name = "kyc_documents"
 
 class BankAccount(Document):
     user: Link[User]
-    account_number: str
-    ifsc_code: str
+    account_number: Optional[Indexed(str, unique=True)] = None 
+    ifsc_code: str = "BANK0001234"
+    status: BankAccountStatus = BankAccountStatus.PENDING
+    approved_by: Optional[Link[InternalUser]] = None
+    approved_at: Optional[datetime] = None
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+
     class Settings:
         name = "bank_accounts"
 
+
+class KYCDocument(Document):
+    user: Link[User]
+    pan_card_url: str
+    aadhar_card_url: str
+    status: KYCStatus = KYCStatus.PENDING
+    verified_by: Optional[Link[InternalUser]] = None
+    rejection_reason: Optional[str] = None
+    uploaded_at: datetime = Field(default_factory=datetime.utcnow)
+
+    class Settings:
+        name = "kyc_documents"
+
+
+class Application(Document):
+    user: Link[User]
+    loan_type: str
+    amount: float
+    tenure_months: int
+    interest_rate: float
+    status: LoanStatus = LoanStatus.SUBMITTED
+    
+    assigned_officer: Optional[Link[InternalUser]] = None
+    verifier_notes: Optional[str] = None
+    
+    approved_by: Optional[Link[InternalUser]] = None
+    rejection_reason: Optional[str] = None
+    
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
+
+    class Settings:
+        name = "loan_applications"
