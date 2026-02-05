@@ -3,7 +3,7 @@ from pydantic import Field
 from datetime import datetime
 from enum import Enum
 from typing import Optional
-from app.models.users import User  # Importing your existing User model
+from app.models.users import User  
 
 class LoanStatus(str, Enum):
     PENDING = "PENDING"
@@ -11,17 +11,13 @@ class LoanStatus(str, Enum):
     REJECTED = "REJECTED"
 
 class Loan(Document):
-    customer: Link[User]  # Link to the Customer who applied
-    loan_type: str        # e.g., "Personal", "Home"
+    customer: Link[User]  
+    loan_type: str       
     amount: float
     reason: str
     status: LoanStatus = LoanStatus.PENDING
-    
-    # History Tracking
     applied_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
-    
-    # Admin Remarks (Why it was rejected/approved)
     admin_comment: Optional[str] = None
 
     class Settings:

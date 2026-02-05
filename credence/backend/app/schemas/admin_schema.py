@@ -3,17 +3,24 @@ from datetime import datetime
 from typing import Optional, List
 from app.models.loans import LoanStatus
 
-# --- Customer History View ---
 class CustomerListResponse(BaseModel):
     id: str
     full_name: str
     email: EmailStr
     pan_number: Optional[str] = None
     phone_number: str
-    joined_at: datetime  # When they created the account (History)
+    joined_at: datetime
     is_active: bool
 
-# --- Loan Application View ---
+
+class OfficerListResponse(BaseModel):
+    id: str
+    full_name: str
+    email: EmailStr
+    role: str
+    status: str
+
+
 class LoanApplicationResponse(BaseModel):
     loan_id: str
     customer_name: str
@@ -21,9 +28,9 @@ class LoanApplicationResponse(BaseModel):
     loan_type: str
     amount: float
     status: LoanStatus
-    applied_at: datetime # When they applied (History)
+    applied_at: datetime
 
-# --- Action Request ---
+
 class LoanActionRequest(BaseModel):
-    status: LoanStatus  # APPROVED or REJECTED
-    admin_comment: str  # e.g., "Documents valid" or "Low CIBIL score"
+    status: LoanStatus
+    admin_comment: str
