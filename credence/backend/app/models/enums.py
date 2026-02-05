@@ -29,6 +29,7 @@ class LoanStatus(StrEnum):
 
 
 
+
 class LoanType(StrEnum):
     PERSONAL = "PERSONAL"
     HOME = "HOME"

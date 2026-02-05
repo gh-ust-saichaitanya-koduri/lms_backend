@@ -1,15 +1,17 @@
 from beanie import Document
-from datetime import datetime
+from datetime import date
 from typing import Optional
 
-class Repayment(Document):
-    loan_application_id: str
-    emi_number: int
-    emi_amount: float
-    due_date: datetime
-    status: str = "PENDING" 
 
-    paid_on: Optional[datetime] = None
+class Repayment(Document):
+    loan_id: str
+    installment_no: int
+    due_date: date
+    emi: float
+    principal: float
+    interest: float
+    outstanding_balance: float
+    paid: bool = False
 
     class Settings:
         name = "repayments"

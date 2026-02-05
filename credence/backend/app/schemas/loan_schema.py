@@ -1,3 +1,4 @@
+from typing import Optional
 from pydantic import BaseModel
 from app.models.enums import LoanType
 
@@ -9,4 +10,4 @@ class LoanApplyRequest(BaseModel):
     avg_balance: float
     bounce_count: int
     existing_emi: float
-    new_emi: float
+    

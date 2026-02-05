@@ -1,23 +1,33 @@
-from datetime import datetime
+from datetime import date
 from dateutil.relativedelta import relativedelta
-from app.models.repayments import Repayment
 
-async def create_repayment_schedule(
-    loan_application_id: str,
-    emi_amount: float,
-    tenure_months: int
+
+def create_repayment_schedule(
+    principal: float,
+    annual_rate: float,
+    tenure_months: int,
+    emi_amount: float
 ):
-    repayments = []
+    
 
-    start_date = datetime.utcnow()
+    monthly_rate = annual_rate / 12 / 100
+    outstanding = principal
+    schedule = []
 
-    for i in range(1, tenure_months + 1):
-        repayment = Repayment(
-            loan_application_id=loan_application_id,
-            emi_number=i,
-            emi_amount=emi_amount,
-            due_date=start_date + relativedelta(months=i)
-        )
-        repayments.append(repayment)
+    for month in range(1, tenure_months + 1):
+        interest_component = outstanding * monthly_rate
+        principal_component = emi_amount - interest_component
 
-    await Repayment.insert_many(repayments)
+        outstanding -= principal_component
+        outstanding = max(outstanding, 0)
+
+        schedule.append({
+            "installment_no": month,
+            "due_date": date.today() + relativedelta(months=month),
+            "emi": round(emi_amount, 2),
+            "principal": round(principal_component, 2),
+            "interest": round(interest_component, 2),
+            "outstanding_balance": round(outstanding, 2)
+        })
+
+    return schedule

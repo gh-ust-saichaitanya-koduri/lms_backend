@@ -7,6 +7,8 @@ from app.models.enums import KYCStatus
 from app.services.repayment_service import create_repayment_schedule
 from app.services.emi_calculator import calculate_emi
 from app.models.enums import LoanStatus
+from app.schemas.loan_preview_schema import LoanPreviewRequest
+from app.core.config import LOAN_PRODUCTS
 
 
 router = APIRouter()
@@ -26,22 +28,33 @@ def get_current_user():
         kyc_status=KYCStatus.VERIFIED
     )
 
-ANNUAL_INTEREST_RATE = 12.0
+
 @router.post("/loans/apply-loan")
 async def apply_loan(payload: LoanApplyRequest, user: User = Depends(get_current_user)):
 
     if user.kyc_status != KYCStatus.VERIFIED:
         raise HTTPException(status_code=403, detail="KYC not verified")
 
-    
-    emi_amount = calculate_emi(
-        principal=payload.loan_amount,
-        annual_rate=ANNUAL_INTEREST_RATE,
-        tenure_months=payload.tenure_months
-    )
+    product = LOAN_PRODUCTS[payload.loan_type]
 
-   
-    credit_score, foir, decision, risk = evaluate_credit(user, payload)
+    emi_amount = calculate_emi(
+    principal=payload.loan_amount,
+    annual_rate=product["interest_rate"],
+    tenure_months=payload.tenure_months
+)
+
+
+    class LoanContext:
+        salary_months = payload.salary_months
+        avg_balance = payload.avg_balance
+        bounce_count = payload.bounce_count
+        existing_emi = payload.existing_emi
+        new_emi = emi_amount
+
+    credit_score, foir, decision, risk = evaluate_credit(
+        user,
+        LoanContext
+    )
 
     status = LoanStatus.SUBMITTED
     if payload.loan_amount > 50_00_000:
@@ -49,13 +62,13 @@ async def apply_loan(payload: LoanApplyRequest, user: User = Depends(get_current
     elif decision == "MANUAL_REVIEW":
         status = LoanStatus.MANUAL_REVIEW
 
-   
     application = LoanApplication(
         user_id=str(user.id),
         loan_type=payload.loan_type,
         loan_amount=payload.loan_amount,
         tenure_months=payload.tenure_months,
         emi_amount=emi_amount,
+        interest_rate=product["interest_rate"],
         credit_score=credit_score,
         risk_level=risk,
         foir=foir,
@@ -72,25 +85,44 @@ async def apply_loan(payload: LoanApplyRequest, user: User = Depends(get_current
         "status": status
     }
 
-@router.post("/ops/loan/{loan_id}/decision")
-async def ops_decision(loan_id: str, decision: str):
-    loan = await LoanApplication.get(loan_id)
 
-    if not loan:
-        raise HTTPException(status_code=404, detail="Loan not found")
+@router.post("/loans/preview")
+async def loan_preview(
+    payload: LoanPreviewRequest,
+    user: User = Depends(get_current_user)
+):
+    if user.kyc_status != KYCStatus.VERIFIED:
+        raise HTTPException(status_code=403, detail="KYC not verified")
 
-    if decision == "APPROVED":
-        loan.status = "OPS_APPROVED"
-        await loan.save()
+    product = LOAN_PRODUCTS[payload.loan_type]
 
-        await create_repayment_schedule(
-            loan_application_id=str(loan.id),
-            emi_amount=loan.emi_amount,
-            tenure_months=loan.tenure_months
-        )
+    emi_amount = calculate_emi(
+    principal=payload.loan_amount,
+    annual_rate=product["interest_rate"],
+    tenure_months=payload.tenure_months
+)
 
-    else:
-        loan.status = "OPS_REJECTED"
-        await loan.save()
 
-    return {"status": loan.status}
+    class LoanContext:
+        salary_months = payload.salary_months
+        avg_balance = payload.avg_balance
+        bounce_count = payload.bounce_count
+        existing_emi = payload.existing_emi
+        new_emi = emi_amount
+
+    credit_score, foir, decision, risk = evaluate_credit(
+        user,
+        LoanContext
+    )
+
+    eligible = False
+    if foir <= 50 and credit_score >= 600:
+        eligible = True
+
+    return {
+        "emi_amount": emi_amount,
+        "credit_score": credit_score,
+        "risk_level": risk,
+        "foir": foir,
+        "eligible": eligible
+    }
