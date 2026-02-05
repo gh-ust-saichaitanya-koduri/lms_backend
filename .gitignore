@@ -1,0 +1,10 @@
+# Node
+node_modules/
+
+# Local training folders (do NOT commit)
+Cloud_Deployment_Tracker/
+Feedback_Review_System/
+
+# OS / Editor
+.DS_Store
+.vscode/
