@@ -1,21 +1,36 @@
 from enum import StrEnum
 
 class UserRole(StrEnum):
-    ADMIN = "ADMIN"               # Login Only
-    # The 4 Officer Roles
-    LOAN_OFFICER = "LOAN_OFFICER"
-    VERIFIER = "VERIFIER"
-    DISBURSER = "DISBURSER"
-    EMI_MANAGER = "EMI_MANAGER"
+    ADMIN = "ADMIN"   
+    
+  
+    ACCOUNT_APPROVAL_OFFICER = "ACCOUNT_APPROVAL_OFFICER" 
+    DOCUMENT_VERIFICATION_OFFICER = "DOCUMENT_VERIFICATION_OFFICER"
+    LOAN_APPROVAL_OFFICER = "LOAN_APPROVAL_OFFICER"
+    REPAYMENT_TRACKING_OFFICER = "REPAYMENT_TRACKING_OFFICER"           
+
 
 class RegistrationStatus(StrEnum):
     PENDING = "PENDING"
     APPROVED = "APPROVED"
     REJECTED = "REJECTED"
 
+class BankAccountStatus(StrEnum):
+    PENDING = "PENDING"
+    ACTIVE = "ACTIVE"
+    FROZEN = "FROZEN"
+    CLOSED = "CLOSED"
+
 class LoanStatus(StrEnum):
     SUBMITTED = "SUBMITTED"
-    APPROVED = "APPROVED"
+    VERIFIED = "VERIFIED" 
+    APPROVED = "APPROVED" 
     REJECTED = "REJECTED"
     DISBURSED = "DISBURSED"
+    CLOSED = "CLOSED"
 
+
+class KYCStatus(StrEnum):
+    PENDING = "PENDING"
+    VERIFIED = "VERIFIED"
+    REJECTED = "REJECTED"

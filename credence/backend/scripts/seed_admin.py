@@ -1,26 +1,33 @@
 import asyncio
 from motor.motor_asyncio import AsyncIOMotorClient
-from beanie import init_beanie
+from passlib.hash import bcrypt
 from app.models.users import InternalUser
 from app.models.enums import UserRole, RegistrationStatus
-from passlib.hash import bcrypt
+from beanie import init_beanie
 
-async def main():
-    client = AsyncIOMotorClient("mongodb://localhost:27017")
-    await init_beanie(database=client.loan_system_db, document_models=[InternalUser])
+async def create_initial_admin():
+    admin_email = "admin@bank.com"
+    existing_admin = await InternalUser.find_one(InternalUser.email == admin_email)
     
-    if not await InternalUser.find_one(InternalUser.role == UserRole.ADMIN):
+    if not existing_admin:
+        hashed_pw = bcrypt.hash("admin123")
         await InternalUser(
-            full_name="admin",
-            email="admin@bank.com",
-            password_hash=bcrypt.hash("admin123"),
+            full_name="System Default Admin",
+            email=admin_email,
+            password_hash=hashed_pw,
             role=UserRole.ADMIN,
             status=RegistrationStatus.APPROVED
         ).insert()
-        print("✅ Admin created")
+        print(f"✅ [SEED] Default Admin ({admin_email}) created successfully.")
     else:
-        print("Admin exists")
+        print(f"ℹ️ [SEED] Default Admin ({admin_email}) already exists. Skipping.")
+
+async def main_standalone():
+    client = AsyncIOMotorClient("mongodb://localhost:27017")
+  
+    await init_beanie(database=client.loan_system_db, document_models=[InternalUser])
+    
+    await create_initial_admin()
 
 if __name__ == "__main__":
-    asyncio.run(main())
-
+    asyncio.run(main_standalone())
