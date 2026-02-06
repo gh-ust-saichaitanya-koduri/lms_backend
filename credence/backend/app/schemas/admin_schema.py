@@ -11,7 +11,7 @@ class CustomerListResponse(BaseModel):
     email: EmailStr
     pan_number: Optional[str] = None
     phone_number: str
-    joined_at: datetime
+    joined_at: Optional[datetime] = None
     is_active: bool
 
 

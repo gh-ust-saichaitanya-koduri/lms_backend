@@ -9,9 +9,11 @@ from app.models.loan_applications import LoanApplication
 from app.models.loans import Loan
 from app.models.finance import Repayment, CollectionException, CreditDecisionLog
 from app.models.audit import AuditLog
+from app.models.documents import DocumentUpload  # ADD THIS LINE
 
 
 async def init_db():
+
     client = AsyncIOMotorClient(settings.MONGODB_URL)
 
     await init_beanie(
@@ -37,6 +39,8 @@ async def init_db():
 
             # Audit
             AuditLog,
+
+            DocumentUpload  # ADD THIS LINE
         ],
         allow_index_dropping=True,  # OK for development
     )

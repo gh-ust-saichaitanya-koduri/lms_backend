@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   FileText,
   Upload,
@@ -9,148 +9,241 @@ import {
   Clock,
   AlertCircle,
 } from "lucide-react";
+import {
+  getAllDocuments,
+  uploadDocument,
+  deleteDocument,
+  DOC_TYPE_MAP,
+} from "../../services/documentService";
 
 interface Document {
   id: string;
   name: string;
   fileName?: string;
   uploadDate?: string;
-  status: "verified" | "under-review" | "not-uploaded";
+  status: "VERIFIED" | "UNDER_REVIEW" | "NOT_UPLOADED" | "REJECTED";
   required: boolean;
+  fileUrl?: string;
 }
 
 const Documents = () => {
-  const [documents, setDocuments] = useState<Document[]>([
+  const initialDocuments: Document[] = [
     {
       id: "1",
       name: "Aadhaar Card",
-      fileName: "aadhaar_front.pdf",
-      uploadDate: "15 Jan 2026",
-      status: "verified",
+      status: "NOT_UPLOADED",
       required: true,
     },
     {
       id: "2",
       name: "PAN Card",
-      fileName: "pan_card.pdf",
-      uploadDate: "15 Jan 2026",
-      status: "verified",
+      status: "NOT_UPLOADED",
       required: true,
     },
     {
       id: "3",
       name: "Bank Statement (Last 3 months)",
-      status: "under-review",
+      status: "NOT_UPLOADED",
       required: true,
     },
     {
       id: "4",
       name: "Salary Slips (Last 3 months)",
-      status: "not-uploaded",
+      status: "NOT_UPLOADED",
       required: true,
     },
     {
       id: "5",
       name: "Passport Size Photo",
-      fileName: "photo.jpg",
-      uploadDate: "15 Jan 2026",
-      status: "verified",
+      status: "NOT_UPLOADED",
       required: true,
     },
     {
       id: "6",
       name: "Address Proof",
-      status: "not-uploaded",
+      status: "NOT_UPLOADED",
       required: false,
     },
-  ]);
+  ];
 
-  const handleUpload = (docId: string, file: File | null) => {
-    if (file) {
-      console.log("File Upload:", {
-        documentId: docId,
-        fileName: file.name,
-        fileSize: file.size,
-        fileType: file.type,
-        lastModified: new Date(file.lastModified),
-      });
+  const [documents, setDocuments] = useState<Document[]>(initialDocuments);
+  const [loading, setLoading] = useState(false);
+  const [userId] = useState("user_123");
+  const [loanId] = useState("loan_456");
 
-      setDocuments((prev) =>
-        prev.map((doc) =>
-          doc.id === docId
-            ? {
-                ...doc,
-                fileName: file.name,
-                uploadDate: new Date().toLocaleDateString("en-GB", {
-                  day: "numeric",
-                  month: "short",
-                  year: "numeric",
-                }),
-                status: "under-review" as const,
-              }
-            : doc,
-        ),
-      );
+  useEffect(() => {
+    fetchDocuments();
+  }, []);
+
+  const fetchDocuments = async () => {
+    try {
+      setLoading(true);
+      const response = await getAllDocuments(userId, loanId);
+
+      console.log("API Response:", response); // Debug log
+
+      if (
+        response.success &&
+        response.documents &&
+        response.documents.length > 0
+      ) {
+        const updatedDocs = initialDocuments.map((doc) => {
+          const backendDoc = response.documents.find(
+            (bd: any) => bd.documentType === DOC_TYPE_MAP[doc.id],
+          );
+
+          if (backendDoc) {
+            console.log(`Document ${doc.name} status:`, backendDoc.status); // Debug log
+            return {
+              ...doc,
+              fileName: backendDoc.fileName,
+              uploadDate: backendDoc.uploadedAt
+                ? new Date(backendDoc.uploadedAt).toLocaleDateString("en-GB", {
+                    day: "numeric",
+                    month: "short",
+                    year: "numeric",
+                  })
+                : undefined,
+              status: backendDoc.status.toUpperCase().replace(/-/g, "_"),
+              fileUrl: backendDoc.fileUrl,
+              required: backendDoc.required ?? doc.required, // ✅ THIS LINE
+            };
+          }
+          return doc;
+        });
+
+        console.log("Updated Docs:", updatedDocs); // Debug log
+        setDocuments(updatedDocs);
+      } else {
+        setDocuments(initialDocuments);
+      }
+    } catch (error: any) {
+      console.error("Error fetching documents:", error);
+      setDocuments(initialDocuments);
+    } finally {
+      setLoading(false);
     }
   };
 
-  const handleView = (doc: Document) => {
-    console.log("View Document:", {
-      id: doc.id,
-      name: doc.name,
-      fileName: doc.fileName,
-      uploadDate: doc.uploadDate,
-      status: doc.status,
-    });
+  const handleUpload = async (docId: string, file: File | null) => {
+    if (!file) return;
+
+    try {
+      setLoading(true);
+      const docType = DOC_TYPE_MAP[docId];
+
+      const response = await uploadDocument(userId, loanId, docType, file);
+
+      if (response.success) {
+        alert(response.message);
+        await fetchDocuments();
+      }
+    } catch (error: any) {
+      console.error("Upload error:", error);
+      alert(error.response?.data?.detail || "Upload failed");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleView = async (doc: Document) => {
+    if (!doc.fileUrl) {
+      alert("Document URL not available");
+      return;
+    }
+
+    try {
+      const response = await fetch(doc.fileUrl);
+      if (!response.ok) {
+        throw new Error("Failed to fetch document");
+      }
+
+      const blob = await response.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      window.open(blobUrl, "_blank");
+    } catch (err) {
+      console.error("Preview failed", err);
+      alert("Unable to preview document");
+    }
   };
 
   const handleReupload = (docId: string) => {
-    console.log("Re-upload Document:", { documentId: docId });
     const input = document.getElementById(`file-${docId}`) as HTMLInputElement;
     if (input) input.click();
   };
 
-  const handleRemove = (docId: string) => {
-    console.log("Remove Document:", { documentId: docId });
-    setDocuments((prev) =>
-      prev.map((doc) =>
-        doc.id === docId
-          ? {
-              ...doc,
-              fileName: undefined,
-              uploadDate: undefined,
-              status: "not-uploaded" as const,
-            }
-          : doc,
-      ),
-    );
+  const handleRemove = async (docId: string) => {
+    if (!window.confirm("Are you sure you want to delete this document?")) {
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const docType = DOC_TYPE_MAP[docId];
+
+      const response = await deleteDocument(userId, loanId, docType);
+
+      if (response.success) {
+        alert(response.message);
+        await fetchDocuments();
+      }
+    } catch (error: any) {
+      console.error("Delete error:", error);
+      alert(error.response?.data?.detail || "Delete failed");
+    } finally {
+      setLoading(false);
+    }
   };
 
+  // Calculate verified count and progress
   const verifiedCount = documents.filter(
-    (doc) => doc.status === "verified" && doc.required,
+    (doc) => doc.status === "VERIFIED",
   ).length;
-  const requiredCount = documents.filter((doc) => doc.required).length;
-  const progressPercentage = Math.round((verifiedCount / requiredCount) * 100);
+
+  const requiredCount = documents.length;
+
+  const progressPercentage =
+    requiredCount > 0 ? Math.round((verifiedCount / requiredCount) * 100) : 0;
+
+  // Debug logs
+  console.log("Verified Count:", verifiedCount);
+  console.log("Required Count:", requiredCount);
+  console.log("Progress Percentage:", progressPercentage);
+  console.log(
+    "Current Documents Status:",
+    documents.map((d) => ({
+      name: d.name,
+      status: d.status,
+      required: d.required,
+    })),
+  );
 
   const getStatusBadge = (status: Document["status"]) => {
     switch (status) {
-      case "verified":
+      case "VERIFIED":
         return (
           <span className="inline-flex items-center gap-1 px-3 py-1 text-xs font-medium text-green-700 bg-green-100 rounded-full">
             <CheckCircle className="w-3 h-3" />
             Verified
           </span>
         );
-      case "under-review":
+      case "UNDER_REVIEW":
         return (
           <span className="inline-flex items-center gap-1 px-3 py-1 text-xs font-medium text-yellow-700 bg-yellow-100 rounded-full">
             <Clock className="w-3 h-3" />
             Under Review
           </span>
         );
-      case "not-uploaded":
+      case "REJECTED":
         return (
           <span className="inline-flex items-center gap-1 px-3 py-1 text-xs font-medium text-red-700 bg-red-100 rounded-full">
+            <AlertCircle className="w-3 h-3" />
+            Rejected
+          </span>
+        );
+      case "NOT_UPLOADED":
+        return (
+          <span className="inline-flex items-center gap-1 px-3 py-1 text-xs font-medium text-gray-700 bg-gray-100 rounded-full">
             <AlertCircle className="w-3 h-3" />
             Not Uploaded
           </span>
@@ -181,7 +274,12 @@ const Documents = () => {
         </div>
       </div>
 
-      {/* Documents Grid */}
+      {loading && (
+        <div className="bg-blue-50 border border-blue-200 text-blue-700 px-4 py-3 rounded mb-4">
+          Processing...
+        </div>
+      )}
+
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
         {documents.map((doc) => (
           <div
@@ -220,7 +318,7 @@ const Documents = () => {
             )}
 
             <div className="flex items-center gap-2">
-              {doc.status === "not-uploaded" ? (
+              {doc.status === "NOT_UPLOADED" ? (
                 <>
                   <input
                     type="file"
@@ -230,6 +328,7 @@ const Documents = () => {
                       handleUpload(doc.id, e.target.files?.[0] || null)
                     }
                     accept=".pdf,.jpg,.jpeg,.png"
+                    disabled={loading}
                   />
                   <button
                     onClick={() => {
@@ -238,7 +337,8 @@ const Documents = () => {
                       ) as HTMLInputElement;
                       if (input) input.click();
                     }}
-                    className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-white bg-gray-900 rounded-lg hover:bg-gray-800 transition-colors"
+                    disabled={loading}
+                    className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-white bg-gray-900 rounded-lg hover:bg-gray-800 transition-colors disabled:opacity-50"
                   >
                     <Upload className="w-4 h-4" />
                     Upload Document
@@ -248,21 +348,24 @@ const Documents = () => {
                 <>
                   <button
                     onClick={() => handleView(doc)}
-                    className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-blue-700 bg-blue-50 rounded-lg hover:bg-blue-100 transition-colors"
+                    disabled={loading}
+                    className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-blue-700 bg-blue-50 rounded-lg hover:bg-blue-100 transition-colors disabled:opacity-50"
                   >
                     <Eye className="w-4 h-4" />
                     View
                   </button>
                   <button
                     onClick={() => handleReupload(doc.id)}
-                    className="inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-yellow-700 bg-yellow-50 rounded-lg hover:bg-yellow-100 transition-colors"
+                    disabled={loading}
+                    className="inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-yellow-700 bg-yellow-50 rounded-lg hover:bg-yellow-100 transition-colors disabled:opacity-50"
                   >
                     <RefreshCw className="w-4 h-4" />
                     Re-upload
                   </button>
                   <button
                     onClick={() => handleRemove(doc.id)}
-                    className="inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-red-700 bg-red-50 rounded-lg hover:bg-red-100 transition-colors"
+                    disabled={loading}
+                    className="inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-red-700 bg-red-50 rounded-lg hover:bg-red-100 transition-colors disabled:opacity-50"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -274,6 +377,7 @@ const Documents = () => {
                       handleUpload(doc.id, e.target.files?.[0] || null)
                     }
                     accept=".pdf,.jpg,.jpeg,.png"
+                    disabled={loading}
                   />
                 </>
               )}
@@ -282,7 +386,6 @@ const Documents = () => {
         ))}
       </div>
 
-      {/* Document Guidelines */}
       <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
         <h3 className="text-lg font-semibold text-gray-900 mb-4">
           Document Guidelines

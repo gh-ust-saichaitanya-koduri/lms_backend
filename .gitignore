@@ -71,3 +71,6 @@ node_modules/
 *.pyd
 *.so
 *.dll
+
+Feedback_Review_System/
+Cloud_Deployment_Tracker/
