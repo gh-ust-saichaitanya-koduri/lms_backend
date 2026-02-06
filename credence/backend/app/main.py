@@ -3,6 +3,7 @@ load_dotenv()
 
 from fastapi import FastAPI
 from contextlib import asynccontextmanager
+
 from motor.motor_asyncio import AsyncIOMotorClient
 from beanie import init_beanie
 
@@ -17,6 +18,19 @@ from app.routes.loan_controller import router as loan_router
 from app.routes.ops_controller import router as ops_router
 from app.routes.admin_controller import router as admin_router
 from scripts.seed_admin import create_initial_admin
+
+
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.core.database import init_db
+from scripts.seed_admin import create_initial_admin
+from app.routes import (
+    auth_controller,
+    admin_controller,
+    loan_controller,
+    operations_controller,
+    document_controller,
+)
 
 
 @asynccontextmanager
@@ -39,9 +53,24 @@ async def lifespan(app: FastAPI):
     yield
 
 
+
 app = FastAPI(title=settings.app_name, lifespan=lifespan)
+
+# ✅ ADD THIS
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 app.include_router(auth_router, prefix="/auth")
 app.include_router(loan_router, prefix="/loans")
 app.include_router(ops_router, prefix="/ops")
 app.include_router(admin_router, prefix="/admin")
+app.include_router(document_controller.router)
+
+@app.get("/")
+async def root():
+    return {"message": "Loan Management System API is running"}

@@ -36,7 +36,7 @@ class Settings(BaseSettings):
         extra = "forbid"   # 🚨 prevents unknown env vars
 
 
-settings = Settings()
+settings = Settings() # type: ignore
 
 
 # =========================
