@@ -12,6 +12,8 @@ from app.models.audit import AuditLog
 from app.models.documents import DocumentUpload  # ADD THIS LINE
 
 
+
+
 async def init_db():
 
     client = AsyncIOMotorClient(settings.MONGODB_URL)
@@ -41,6 +43,8 @@ async def init_db():
             AuditLog,
 
             DocumentUpload  # ADD THIS LINE
+
+        
         ],
         allow_index_dropping=True,  # OK for development
     )

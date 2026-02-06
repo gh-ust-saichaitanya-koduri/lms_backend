@@ -56,6 +56,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title=settings.app_name, lifespan=lifespan)
 
+
 # ✅ ADD THIS
 app.add_middleware(
     CORSMiddleware,
@@ -74,3 +75,4 @@ app.include_router(document_controller.router)
 @app.get("/")
 async def root():
     return {"message": "Loan Management System API is running"}
+

@@ -29,8 +29,11 @@ class LoanApplicationResponse(BaseModel):
     customer_email: str
     loan_type: str
     amount: float
-    status: LoanStatus
+    status: str
     applied_at: datetime
+
+    class Config:
+        from_attributes = True
 
 
 class LoanActionRequest(BaseModel):
