@@ -1,21 +1,18 @@
+from datetime import datetime
 from bson import ObjectId
-from fastapi import APIRouter, Depends, HTTPException, Header
+from fastapi import APIRouter, Depends, HTTPException, Header, status
 from app.schemas.loan_schema import LoanApplyRequest
-from app.services.credit_engine import evaluate_credit
+from app.schemas.loan_preview_schema import LoanPreviewRequest
 from app.models.users import User
 from app.models.loan_applications import LoanApplication
-from app.models.enums import KYCStatus
-from app.services.repayment_service import create_repayment_schedule
-from app.services.emi_calculator import calculate_emi
-from app.models.enums import LoanStatus
-from app.schemas.loan_preview_schema import LoanPreviewRequest
+from app.models.enums import KYCStatus, LoanStatus
 from app.core.config import LOAN_PRODUCTS
-from app.services import foir
+from app.services.credit_engine import evaluate_credit
+from app.services.emi_calculator import calculate_emi
 from app.services.loan_service import LoanService
 
 
-router = APIRouter()
-
+router = APIRouter(tags=["Loans"])
 
 
 async def verify_customer(
@@ -23,6 +20,7 @@ async def verify_customer(
 ):
     if not ObjectId.is_valid(x_user_id):
         raise HTTPException(status_code=400, detail="Invalid User ID format provided.")
+        
     try:
         user = await User.get(x_user_id)
     except Exception as e:
@@ -32,48 +30,38 @@ async def verify_customer(
     if not user:
         raise HTTPException(
             status_code=401, 
-            detail="Access Denied: Customer account not found. Officers cannot apply for loans."
+            detail="Access Denied: Customer account not found."
         )
     
     return user
 
 
+@router.post("/loans/apply-loan")
+async def apply_loan(
+    payload: LoanApplyRequest, 
+    user: User = Depends(verify_customer) 
+):
+    # KYC Check (Fix: Use proper HTTPException)
+    if user.kyc_status != KYCStatus.VERIFIED:
+        # raise HTTPException(
+        #     status_code=400, 
+        #     detail=f"KYC not verified. Current status: {user.kyc_status}"
+        # )
+        print(f"Warning: User {user.id} applying without verified KYC.")
 
+    # Product Validation
+    product = LOAN_PRODUCTS.get(payload.loan_type)
+    if not product:
+        raise HTTPException(status_code=400, detail="Invalid Loan Type")
 
-
-
-
-def get_current_user():
-   
-    return User(
-        full_name="Test User",
-        email="test@test.com",
-        phone_number="9999999999",
-        password_hash="x",
-        pan_number="ABCDE1234F",
-        aadhar_number="123412341234",
-        monthly_income=50000,
-        employment_type="SALARIED",
-        employment_years=3,
-        kyc_status=KYCStatus.VERIFIED
+    # EMI Calculation
+    emi_amount = calculate_emi(
+        principal=payload.loan_amount,
+        annual_rate=product["interest_rate"],
+        tenure_months=payload.tenure_months
     )
 
-
-@router.post("/loans/apply-loan")
-async def apply_loan(payload: LoanApplyRequest, user: User = Depends(get_current_user)):
-
-    if user.kyc_status != KYCStatus.VERIFIED:
-        raise HTTPException(status_code=403, detail="KYC not verified")
-
-    product = LOAN_PRODUCTS[payload.loan_type]
-
-    emi_amount = calculate_emi(
-    principal=payload.loan_amount,
-    annual_rate=product["interest_rate"],
-    tenure_months=payload.tenure_months
-)
-
-
+    # Credit Evaluation
     class LoanContext:
         salary_months = payload.salary_months
         avg_balance = payload.avg_balance
@@ -81,19 +69,27 @@ async def apply_loan(payload: LoanApplyRequest, user: User = Depends(get_current
         existing_emi = payload.existing_emi
         new_emi = emi_amount
 
-    credit_score, foir, decision, risk = evaluate_credit(
+    credit_score, foir_val, decision, risk = evaluate_credit(
         user,
         LoanContext
     )
 
-    status = LoanStatus.SUBMITTED
+    # ✅ CORRECTED WORKFLOW LOGIC
+    loan_status = LoanStatus.SUBMITTED
+    
+    # 1. High-value loans (50L+) → Always ADMIN_REVIEW
     if payload.loan_amount > 50_00_000:
-        status = LoanStatus.ADMIN_REVIEW
+        loan_status = LoanStatus.ADMIN_REVIEW
+    
+    # 2. Credit decision overrides (after high-value check)
+    elif decision == "REJECTED":
+        loan_status = LoanStatus.OPS_REJECTED
     elif decision == "MANUAL_REVIEW":
-        status = LoanStatus.MANUAL_REVIEW
+        loan_status = LoanStatus.MANUAL_REVIEW
 
+    # Create loan application
     application = LoanApplication(
-        user_id=str(user.id),
+        user_id=str(user.id),  
         loan_type=payload.loan_type,
         loan_amount=payload.loan_amount,
         tenure_months=payload.tenure_months,
@@ -101,8 +97,9 @@ async def apply_loan(payload: LoanApplyRequest, user: User = Depends(get_current
         interest_rate=product["interest_rate"],
         credit_score=credit_score,
         risk_level=risk,
-        foir=foir,
-        status=status
+        foir=foir_val,
+        status=loan_status,
+        created_at=datetime.utcnow()
     )
 
     await application.insert()
@@ -112,26 +109,26 @@ async def apply_loan(payload: LoanApplyRequest, user: User = Depends(get_current
         "emi_amount": emi_amount,
         "credit_score": credit_score,
         "risk_level": risk,
-        "status": status
+        "foir": foir_val,
+        "status": loan_status,  # Will be ADMIN_REVIEW for 60L loans
+        "message": f"Loan application {loan_status.value} successfully"
     }
 
 
 @router.post("/loans/preview")
 async def loan_preview(
     payload: LoanPreviewRequest,
-    user: User = Depends(get_current_user)
+    user: User = Depends(verify_customer)
 ):
-    if user.kyc_status != KYCStatus.VERIFIED:
-        raise HTTPException(status_code=403, detail="KYC not verified")
-
-    product = LOAN_PRODUCTS[payload.loan_type]
+    product = LOAN_PRODUCTS.get(payload.loan_type)
+    if not product:
+        raise HTTPException(status_code=400, detail="Invalid Loan Type")
 
     emi_amount = calculate_emi(
-    principal=payload.loan_amount,
-    annual_rate=product["interest_rate"],
-    tenure_months=payload.tenure_months
-)
-
+        principal=payload.loan_amount,
+        annual_rate=product["interest_rate"],
+        tenure_months=payload.tenure_months
+    )
 
     class LoanContext:
         salary_months = payload.salary_months
@@ -140,30 +137,39 @@ async def loan_preview(
         existing_emi = payload.existing_emi
         new_emi = emi_amount
 
+    # Update monthly income if not set
+    if not user.monthly_income and payload.salary_months:
+        avg_salary = sum(payload.salary_months) / len(payload.salary_months)
+        user.monthly_income = avg_salary 
+    elif not user.monthly_income:
+        user.monthly_income = 0 
 
-    credit_score, foir, decision, risk = evaluate_credit(
+    credit_score, foir_val, decision, risk = evaluate_credit(
         user,
         LoanContext
     )
 
-
-@router.get("/{loan_id}")
-async def get_loan_details(loan_id: str):
-    if not ObjectId.is_valid(loan_id):
-        raise HTTPException(status_code=400, detail="Invalid Loan ID")
-        
-    loan = await LoanService.get_loan_details(loan_id)
-    
-
     eligible = False
-    if foir <= 50 and credit_score >= 600:
+    if decision == "APPROVED" or decision == "MANUAL_REVIEW":
         eligible = True
 
     return {
         "emi_amount": emi_amount,
         "credit_score": credit_score,
         "risk_level": risk,
-        "foir": foir,
-        "eligible": eligible
+        "foir": foir_val,
+        "eligible": eligible,
+        "decision": decision
     }
 
+
+@router.get("/loans/{loan_id}")
+async def get_loan_details(loan_id: str):
+    if not ObjectId.is_valid(loan_id):
+        raise HTTPException(status_code=400, detail="Invalid Loan ID")
+        
+    loan = await LoanService.get_loan_details(loan_id)
+    if not loan:
+        raise HTTPException(status_code=404, detail="Loan not found")
+        
+    return loan

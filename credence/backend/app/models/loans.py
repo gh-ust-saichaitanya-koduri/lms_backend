@@ -10,6 +10,7 @@ class LoanStatus(str, Enum):
     APPROVED = "APPROVED"
     REJECTED = "REJECTED"
 
+
 class Loan(Document):
     customer: Link[User]  
     loan_type: str       

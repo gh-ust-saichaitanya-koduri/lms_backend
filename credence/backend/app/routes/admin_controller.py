@@ -2,7 +2,7 @@ from app.models.documents import Document
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from datetime import datetime
 from typing import List, Optional
- 
+
 from app.models.users import InternalUser, User
 from app.models.loan_applications import LoanApplication
 from app.models.enums import (
@@ -20,15 +20,15 @@ from app.core.security import get_current_admin
 from app.services.repayment_service import create_repayment_schedule
 from app.models.audit import AuditLog
 from app.models.repayments import Repayment
- 
+
 router = APIRouter(prefix="/admin", tags=["Admin"])
- 
- 
+
+
 # -------------------- Customers --------------------
 @router.get("/customers", response_model=List[CustomerListResponse])
 async def get_all_customers(admin: InternalUser = Depends(get_current_admin)):
     customers = await User.find(User.is_active == True).to_list()
- 
+
     return [
         CustomerListResponse(
             id=str(user.id),
@@ -36,20 +36,20 @@ async def get_all_customers(admin: InternalUser = Depends(get_current_admin)):
             email=user.email,
             pan_number=user.pan_number,
             phone_number=user.phone_number,
-            joined_at=user.id.generation_time if user.id else None,
+            joined_at=user.id.generation_time,
             is_active=user.is_active,
         )
         for user in customers
     ]
- 
- 
+
+
 # -------------------- Officers --------------------
 @router.get("/officers", response_model=List[OfficerListResponse])
 async def get_all_officers(admin: InternalUser = Depends(get_current_admin)):
     officers = await InternalUser.find(
         InternalUser.role != UserRole.ADMIN
     ).to_list()
- 
+
     return [
         OfficerListResponse(
             id=str(officer.id),
@@ -60,8 +60,8 @@ async def get_all_officers(admin: InternalUser = Depends(get_current_admin)):
         )
         for officer in officers
     ]
- 
- 
+
+
 @router.get("/officers/pending", response_model=List[OfficerListResponse])
 async def get_pending_officer_requests(
     admin: InternalUser = Depends(get_current_admin),
@@ -69,7 +69,7 @@ async def get_pending_officer_requests(
     officers = await InternalUser.find(
         InternalUser.status == RegistrationStatus.PENDING
     ).to_list()
- 
+
     return [
         OfficerListResponse(
             id=str(officer.id),
@@ -80,8 +80,8 @@ async def get_pending_officer_requests(
         )
         for officer in officers
     ]
- 
- 
+
+
 @router.post("/officers/{officer_id}/decision")
 async def decide_officer_registration(
     officer_id: str,
@@ -89,46 +89,46 @@ async def decide_officer_registration(
     admin: InternalUser = Depends(get_current_admin),
 ):
     officer = await InternalUser.get(officer_id)
- 
+
     if not officer:
         raise HTTPException(status_code=404, detail="Officer not found")
- 
+
     if officer.status != RegistrationStatus.PENDING:
         raise HTTPException(
             status_code=400,
             detail=f"Officer already {officer.status}",
         )
- 
+
     if decision.approved:
         officer.status = RegistrationStatus.APPROVED
     else:
         officer.status = RegistrationStatus.REJECTED
- 
+
     officer.approved_by = admin.email
     officer.approved_at = datetime.utcnow()
- 
+
     await officer.save()
- 
+
     return {
         "officer_id": officer_id,
         "status": officer.status,
         "message": "Officer decision recorded successfully",
     }
- 
- 
+
+
 # -------------------- Loans: All --------------------
 @router.get("/loans", response_model=List[LoanApplicationResponse])
 async def get_all_loans(admin: InternalUser = Depends(get_current_admin)):
     loans = await LoanApplication.find_all().to_list()
- 
+
     response = []
     for loan in loans:
         user = await User.get(loan.user_id)
-       
+        
         # ✅ FIX: Send the raw status value directly
         # If loan.status is an Enum, use .value to get the string "OPS_APPROVED"
         raw_status = loan.status.value if hasattr(loan.status, "value") else str(loan.status)
- 
+
         response.append(
             LoanApplicationResponse(
                 loan_id=str(loan.id),
@@ -141,7 +141,7 @@ async def get_all_loans(admin: InternalUser = Depends(get_current_admin)):
             )
         )
     return response
- 
+
 # -------------------- Loans: High Value --------------------
 @router.get(
     "/loans/high-amount-loans",
@@ -153,14 +153,14 @@ async def get_high_amount_loans(
     high_value_loans = await LoanApplication.find(
         LoanApplication.loan_amount > 50_00_000
     ).to_list()
- 
+
     response = []
     for loan in high_value_loans:
         user = await User.get(loan.user_id)
-       
+        
         # ✅ FIX: Same here
         raw_status = loan.status.value if hasattr(loan.status, "value") else str(loan.status)
-       
+        
         response.append(
             LoanApplicationResponse(
                 loan_id=str(loan.id),
@@ -168,14 +168,14 @@ async def get_high_amount_loans(
                 customer_email=user.email if user else "Unknown",
                 loan_type=loan.loan_type,
                 amount=loan.loan_amount,
-                status=raw_status,
+                status=raw_status, 
                 applied_at=loan.created_at
             )
         )
     return response
- 
- 
- 
+
+
+
 # -------------------- Admin decision on high-value loan --------------------
 @router.post("/loan-applications/{loan_id}/decision")
 async def admin_decision(
@@ -192,16 +192,16 @@ async def admin_decision(
       - status becomes OPS_REJECTED.
     """
     loan = await LoanApplication.get(loan_id)
- 
+
     if not loan:
         raise HTTPException(status_code=404, detail="Loan not found")
- 
+
     if loan.status != LoanStatus.ADMIN_REVIEW:
         raise HTTPException(
             status_code=400,
             detail=f"Loan not in ADMIN_REVIEW. Current status: {loan.status}",
         )
- 
+
     # ---------- REJECT ----------
     if not decision.approved:
         loan.status = LoanStatus.OPS_REJECTED
@@ -209,13 +209,13 @@ async def admin_decision(
         loan.admin_decision_at = datetime.utcnow()
         loan.admin_remarks = decision.remarks
         await loan.save()
- 
+
         return {
             "loan_id": loan_id,
             "status": loan.status,
             "message": "High-value loan rejected by Admin.",
         }
- 
+
     # ---------- APPROVE ----------
     loan.status = LoanStatus.ADMIN_APPROVED
     loan.admin_decision_by = admin.email
@@ -223,7 +223,7 @@ async def admin_decision(
     loan.admin_remarks = (
         decision.remarks or "Approved by Admin (High-value loan)"
     )
- 
+
     # Generate repayment schedule after admin approval
     try:
         await create_repayment_schedule(
@@ -240,16 +240,16 @@ async def admin_decision(
             status_code=500,
             detail="Loan approved but repayment schedule creation failed.",
         )
- 
+
     await loan.save()
- 
+
     return {
         "loan_id": loan_id,
         "status": loan.status,
         "message": "High-value loan approved by Admin and repayment schedule created.",
     }
- 
- 
+
+
 # ==================================================================
 # 6. AUDIT LOGS (Full System History)
 # ==================================================================
@@ -262,7 +262,7 @@ async def get_audit_logs(
     Complete system audit trail (last 100 actions).
     """
     logs = await AuditLog.find_all().sort(-AuditLog.timestamp).limit(limit).to_list()
-   
+    
     return [
         {
             "id": str(log.id),
@@ -276,8 +276,8 @@ async def get_audit_logs(
         }
         for log in logs
     ]
- 
- 
+
+
 # ==================================================================
 # 7. ALL DOCUMENTS (With Preview Links)
 # ==================================================================
@@ -292,9 +292,9 @@ async def get_all_documents(
     query = {}
     if status:
         query["verification_status"] = status
-   
+    
     docs = await Document.find(query).sort(-Document.created_at).to_list()
-   
+    
     return [
         {
             "doc_id": str(doc.id),
@@ -310,8 +310,8 @@ async def get_all_documents(
         }
         for doc in docs
     ]
- 
- 
+
+
 # ==================================================================
 # 8. REPAYMENT OVERVIEW (System-Wide)
 # ==================================================================
@@ -326,9 +326,9 @@ async def get_repayments_overview(
     query = {}
     if status:
         query["payment_status"] = status
-   
+    
     repayments = await Repayment.find(query).sort(Repayment.due_date).to_list()
-   
+    
     return [
         {
             "repayment_id": str(r.id),
@@ -342,14 +342,14 @@ async def get_repayments_overview(
         }
         for r in repayments
     ]
- 
- 
+
+
 # ==================================================================
 # 9. CUSTOMER REPAYMENTS (Specific Customer)
 # ==================================================================
 @router.get("/customers/{customer_id}/repayments")
 async def get_customer_repayments(
-    customer_id: str,
+    customer_id: str, 
     admin: InternalUser = Depends(get_current_admin)
 ):
     """
@@ -358,13 +358,13 @@ async def get_customer_repayments(
     customer = await User.get(customer_id)
     if not customer:
         raise HTTPException(404, "Customer not found")
-   
+    
     # Get customer's loans
     loans = await LoanApplication.find(LoanApplication.user_id == customer_id).to_list()
     loan_ids = [str(loan.id) for loan in loans]
-   
+    
     repayments = await Repayment.find(Repayment.loan_id.in_(loan_ids)).to_list()
-   
+    
     return [
         {
             "loan_id": r.loan_id,
@@ -377,4 +377,3 @@ async def get_customer_repayments(
         }
         for r in repayments
     ]
- 

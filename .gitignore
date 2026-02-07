@@ -36,6 +36,7 @@ venv.bak/
 .DS_Store
 Thumbs.db
 
+<<<<<<< HEAD
 # =========================
 # Logs
 # =========================
@@ -74,3 +75,7 @@ node_modules/
 
 Feedback_Review_System/
 Cloud_Deployment_Tracker/
+
+node_modules
+.vite
+

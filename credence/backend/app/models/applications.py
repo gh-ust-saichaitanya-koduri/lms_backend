@@ -43,7 +43,7 @@ class Application(Document):
     assigned_officer: Optional[Link[InternalUser]] = None
     verifier_notes: Optional[str] = None
     
-    approved_by: Optional[Link[InternalUser]] = None
+    approved_by: Optional[Link[InternalUser]] = None    
     rejection_reason: Optional[str] = None
     
     created_at: datetime = Field(default_factory=datetime.utcnow)
