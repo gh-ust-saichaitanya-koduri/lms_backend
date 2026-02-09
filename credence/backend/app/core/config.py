@@ -26,6 +26,14 @@ class Settings(BaseSettings):
     )
 
     # =========================
+# FILE STORAGE (Cloudinary)
+# =========================
+    cloudinary_cloud_name: str = Field(..., alias="CLOUDINARY_CLOUD_NAME")
+    cloudinary_api_key: str = Field(..., alias="CLOUDINARY_API_KEY")
+    cloudinary_api_secret: str = Field(..., alias="CLOUDINARY_API_SECRET")
+
+
+    # =========================
     # EMAIL (SendGrid)
     # =========================
     sendgrid_api_key: str = Field(..., alias="SENDGRID_API_KEY")

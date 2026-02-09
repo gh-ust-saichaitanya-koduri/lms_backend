@@ -1,42 +1,26 @@
-from beanie import Document
+from beanie import Document, Indexed
 from datetime import datetime
 from typing import Optional
-
+from typing_extensions import Annotated
 from pydantic import Field
-
-
+ 
+ 
+ 
+ 
 class DocumentUpload(Document):
-    """Document Upload Model for Beanie"""
-    
+ 
+   
     userId: str
     loanId: str
-    documentType: str  # AADHAAR, PAN, BANK_STATEMENT, etc.
+    documentType: str  
     fileName: str
     fileUrl: str
-    publicId: str  # Cloudinary public_id
-    resourceType: str  # image or raw
-    status: str = "UNDER_REVIEW"  # UNDER_REVIEW, VERIFIED, REJECTED
+    publicId: str  
+    resourceType: str  
+    status: str = "UNDER_REVIEW"  
     uploadedAt: datetime = Field(default_factory=datetime.utcnow)
     verifiedAt: Optional[datetime] = None
     remarks: Optional[str] = None
-    
+   
     class Settings:
-        name = "documents"  # MongoDB collection name
-        
-    class Config: # type: ignore
-        json_schema_extra = {
-            "example": {
-                "userId": "user_123",
-                "loanId": "loan_456",
-                "documentType": "AADHAAR",
-                "fileName": "aadhar_front.pdf",
-                "fileUrl": "https://res.cloudinary.com/...",
-                "publicId": "loan-management/users/...",
-                "resourceType": "raw",
-                "status": "UNDER_REVIEW"
-            }
-        }
-
-
-
-
+        name = "documents"

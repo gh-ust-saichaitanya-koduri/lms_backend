@@ -15,11 +15,10 @@ from app.models.documents import DocumentUpload  # ADD THIS LINE
 
 
 async def init_db():
-
-    client = AsyncIOMotorClient(settings.MONGODB_URL)
+    client = AsyncIOMotorClient(settings.mongodb_url)
 
     await init_beanie(
-        database=client[settings.DATABASE_NAME],
+        database=client[settings.db_name],
         document_models=[
             # Users
             User,
@@ -42,9 +41,14 @@ async def init_db():
             # Audit
             AuditLog,
 
+<<<<<<< HEAD
             DocumentUpload  # ADD THIS LINE
 
         
+=======
+            # Documents
+            DocumentUpload,
+>>>>>>> ddc53d1 (Week 8: Document upload, verification, and UI integration)
         ],
         allow_index_dropping=True,  # OK for development
     )
