@@ -11,11 +11,11 @@ class User(Document):
     full_name: str
 
     email: Indexed(str, unique=True)
-
     phone_number: Indexed(str, unique=True)
-    password_hash: str
     pan_number: Indexed(str, unique=True)
     aadhar_number: Indexed(str, unique=True)
+
+    password_hash: str
     cibil_score: int = 0
     monthly_income: Optional[float] = None
     employment_type: Optional[str] = None
@@ -24,14 +24,14 @@ class User(Document):
     kyc_status: KYCStatus = KYCStatus.PENDING
     is_active: bool = True
     created_at: datetime = datetime.utcnow()
+
     banking_credentials_sent: bool = False
     banking_credentials_sent_by: Optional[str] = None
     banking_credentials_sent_at: Optional[datetime] = None
 
     class Settings:
         name = "users"
-        indexes = ["email", "role"]
-
+        indexes = ["role"]   # ✅ ONLY non-Indexed fields
 
 
 class InternalUser(Document):

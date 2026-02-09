@@ -18,6 +18,8 @@ from app.routes.loan_controller import router as loan_router
 from app.routes.ops_controller import router as ops_router
 from app.routes.admin_controller import router as admin_router
 from scripts.seed_admin import create_initial_admin
+from app.models.documents import DocumentUpload
+
 
 
 from fastapi.middleware.cors import CORSMiddleware
@@ -46,6 +48,7 @@ async def lifespan(app: FastAPI):
             LoanApplication,
             Repayment,
             BankAccount,
+            DocumentUpload
         ],
     )
 
