@@ -10,7 +10,7 @@ import {
 import Dashboard from "../components/user/Dashboard";
 import ApplyForLoan from "../components/user/ApplyForLoan";
 import MyLoans from "../components/user/MyLoans";
-import Repayments from "../components/user/Repayments";
+import Repayments from "../components/user/RepaymentsSection";
 import Documents from "../components/user/Documents";
 import Support from "../components/user/Support";
 

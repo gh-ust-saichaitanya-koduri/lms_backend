@@ -41,14 +41,8 @@ async def init_db():
             # Audit
             AuditLog,
 
-<<<<<<< HEAD
             DocumentUpload  # ADD THIS LINE
 
-        
-=======
-            # Documents
-            DocumentUpload,
->>>>>>> ddc53d1 (Week 8: Document upload, verification, and UI integration)
         ],
         allow_index_dropping=True,  # OK for development
     )
