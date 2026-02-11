@@ -19,6 +19,9 @@ from app.routes.ops_controller import router as ops_router
 from app.routes.admin_controller import router as admin_router
 from scripts.seed_admin import create_initial_admin
 from app.models.documents import DocumentUpload
+from app.models.payments import Payment
+from app.routes import payment_controller
+from app.routes import repayment_controller
 
 
 
@@ -48,7 +51,8 @@ async def lifespan(app: FastAPI):
             LoanApplication,
             Repayment,
             BankAccount,
-            DocumentUpload
+            DocumentUpload,
+            Payment,
         ],
     )
 
@@ -74,6 +78,8 @@ app.include_router(loan_router, prefix="/loans")
 app.include_router(ops_router, prefix="/ops")
 app.include_router(admin_router, prefix="/admin")
 app.include_router(document_controller.router)
+app.include_router(payment_controller.router)
+app.include_router(repayment_controller.router)
 
 @app.get("/")
 async def root():

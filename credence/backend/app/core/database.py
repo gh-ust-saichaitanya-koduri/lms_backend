@@ -10,6 +10,7 @@ from app.models.loans import Loan
 from app.models.finance import Repayment, CollectionException, CreditDecisionLog
 from app.models.audit import AuditLog
 from app.models.documents import DocumentUpload  # ADD THIS LINE
+from app.models.payments import Payment
 
 
 
@@ -41,7 +42,8 @@ async def init_db():
             # Audit
             AuditLog,
 
-            DocumentUpload  # ADD THIS LINE
+            DocumentUpload,  # ADD THIS LINE
+            Payment,
 
         ],
         allow_index_dropping=True,  # OK for development

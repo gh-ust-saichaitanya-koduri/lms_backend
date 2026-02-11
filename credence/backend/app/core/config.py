@@ -32,6 +32,12 @@ class Settings(BaseSettings):
     cloudinary_api_key: str = Field(..., alias="CLOUDINARY_API_KEY")
     cloudinary_api_secret: str = Field(..., alias="CLOUDINARY_API_SECRET")
 
+        # =========================
+    # PAYMENTS (Razorpay)
+    # =========================
+    razorpay_key_id: str = Field(..., alias="RAZORPAY_KEY_ID")
+    razorpay_key_secret: str = Field(..., alias="RAZORPAY_KEY_SECRET")
+    razorpay_webhook_secret: str = Field(..., alias="RAZORPAY_WEBHOOK_SECRET")
 
     # =========================
     # EMAIL (SendGrid)
